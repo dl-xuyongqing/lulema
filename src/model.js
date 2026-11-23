@@ -111,18 +111,40 @@ export function statistics(state,today=dateKey(),month=today.slice(0,7)) {
   const monthly=records.filter(r=>r.date.startsWith(month)),monthTotal=monthCoverage(first?.date,today,month),clear=monthTotal-monthly.length;
   return {firstDate:first?.date||null,firstOccurredAt:first?.firstOccurredAt||null,total,totalDays:first?daysBetween(first.date,today)+1:0,eventDays:records.length,resetCount:total,longest,current,monthClear:clear,monthReset:monthly.length,monthResetCount:monthly.reduce((sum,r)=>sum+r.resets,0),monthTotal,ratio:monthTotal?Math.round(clear/monthTotal*100):null};
 }
-export function chartStatistics(state,today=dateKey(),range=30) {
-  const days=dailyRecords(state,today),start=shiftDate(today,1-range),firstDate=Object.keys(days).sort()[0]||null,now=Date.now();
-  const events=Object.values(state.records).filter(r=>r.status==="reset"&&r.date>=start&&r.date<=today&&Date.parse(r.occurredAt)<=now);
-  const daily=Array.from({length:range},(_,i)=>{const date=shiftDate(start,i),day=days[date];return {date,count:day?.resets||0,tracked:Boolean(firstDate&&date>=firstDate)};});
-  const weekdays=Array(7).fill(0),periods=Array(4).fill(0);let unknownTimes=0;
-  for(const r of events) {
-    weekdays[(parseDate(r.date).getDay()+6)%7]++;
-    if(r.occurredAt)periods[Math.floor(new Date(r.occurredAt).getHours()/6)]++;else unknownTimes++;
+// 月内固定四个周段：1–7、8–14、15–21、22 日至月底，不跨月累计。
+export function chartStatistics(state,today=dateKey(),selection={}) {
+  const currentYear=Number(today.slice(0,4));
+  const selected={dimension:"monthly",year:currentYear,month:Number(today.slice(5,7)),week:Math.min(4,Math.ceil(Number(today.slice(-2))/7)),...selection};
+  const {dimension,year,month,week}=selected;
+  if(!["daily","weekly","monthly","yearly"].includes(dimension)||!Number.isInteger(year)||year<1900||year>2200||!Number.isInteger(month)||month<1||month>12||!Number.isInteger(week)||week<1||week>4)throw new Error("统计范围不正确");
+  const days=Object.values(dailyRecords(state,today)),firstDate=days.map(d=>d.date).sort()[0]||null;
+  const firstYear=firstDate?Number(firstDate.slice(0,4)):currentYear;
+  const years=Array.from({length:currentYear-firstYear+1},(_,i)=>firstYear+i);
+  const monthKey=`${year}-${String(month).padStart(2,"0")}`,lastDay=new Date(year,month,0,12).getDate();
+  const monthDate=day=>`${monthKey}-${String(day).padStart(2,"0")}`;
+  let points;
+  if(dimension==="yearly")points=years.map(year=>({start:`${year}-01-01`,end:`${year}-12-31`,label:`${year} 年`,axis:String(year),drilldown:{dimension:"monthly",year}}));
+  else if(dimension==="monthly")points=Array.from({length:12},(_,i)=>{
+    const key=`${year}-${String(i+1).padStart(2,"0")}`;
+    return {start:`${key}-01`,end:`${key}-${new Date(year,i+1,0,12).getDate()}`,label:`${year} 年 ${i+1} 月`,axis:`${i+1}月`,drilldown:{dimension:"weekly",year,month:i+1}};
+  });
+  else if(dimension==="weekly")points=Array.from({length:4},(_,i)=>{
+    const start=i*7+1,end=i===3?lastDay:(i+1)*7;
+    return {start:monthDate(start),end:monthDate(end),label:`第 ${i+1} 周（${month} 月 ${start}–${end} 日）`,axis:`第${i+1}周`,drilldown:{dimension:"daily",year,month,week:i+1}};
+  });
+  else {
+    const start=(week-1)*7+1,end=week===4?lastDay:week*7;
+    points=Array.from({length:end-start+1},(_,i)=>({start:monthDate(start+i),end:monthDate(start+i),label:monthDate(start+i),axis:`${start+i}日`,drilldown:null}));
   }
-  const months=Array.from({length:6},(_,i)=>{const date=parseDate(today);date.setDate(1);date.setMonth(date.getMonth()-5+i);const key=dateKey(date).slice(0,7);return {month:key,count:0,days:monthCoverage(firstDate,today,key)};});
-  for(const day of Object.values(days)) {const month=months.find(m=>m.month===day.date.slice(0,7));if(month)month.count+=day.resets;}
-  return {daily,weekdays,periods,unknownTimes,months,firstDate,total:events.length,trackedDays:daily.filter(d=>d.tracked).length};
+  const counts={daily:0,monthly:0,yearly:0,total:0};
+  for(const day of days){counts.total+=day.resets;if(day.date===today)counts.daily+=day.resets;if(day.date.startsWith(today.slice(0,7)))counts.monthly+=day.resets;if(day.date.startsWith(today.slice(0,4)))counts.yearly+=day.resets;}
+  for(const point of points) {
+    const start=firstDate&&firstDate>point.start?firstDate:point.start,end=today<point.end?today:point.end;
+    point.count=days.filter(day=>day.date>=point.start&&day.date<=point.end).reduce((sum,day)=>sum+day.resets,0);
+    point.trackedDays=firstDate&&start<=end?daysBetween(start,end)+1:0;
+    point.tracked=point.trackedDays>0;point.future=point.start>today;
+  }
+  return {selection:selected,points,years,firstDate,counts,total:points.reduce((sum,p)=>sum+p.count,0),trackedDays:points.reduce((sum,p)=>sum+p.trackedDays,0)};
 }
 export function calendarDays(year,month) {
   const first=new Date(year,month,1,12);

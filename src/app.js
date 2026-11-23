@@ -7,7 +7,8 @@ const $=selector=>document.querySelector(selector);
 let state=emptyState(),connection=null,storageBlocked=false;
 try {state=loadState();} catch {storageBlocked=true;}
 try {const saved=loadCloud();if(saved)connection=validateConnection(saved);} catch {connection=null;}
-let today=dateKey(),viewDate=parseDate(today),editingDate=today,editingId=null,chartRange=30,chartDimension="daily",chartType="line";
+let today=dateKey(),viewDate=parseDate(today),editingDate=today,editingId=null,chartType="bar";
+let chartSelection={dimension:"monthly",year:Number(today.slice(0,4)),month:Number(today.slice(5,7)),week:Math.min(4,Math.ceil(Number(today.slice(-2))/7))};
 let syncRunning=false,syncAgain=false,syncTimer=null,toastTimer=null,lastSync=null,lastError="";
 const formatMonth=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"long"});
 const formatFull=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
@@ -40,7 +41,7 @@ function render() {
   for(const record of entries.slice(0,3)) {const button=document.createElement("button");button.className="today-record reset";button.dataset.editRecord=record.id;button.textContent=`${new Date(record.occurredAt).toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false})} · 撸了`;preview.append(button);}
   renderCalendar();renderRecovery();renderStatistics();renderCloud();
 }
-function renderStatistics() {renderCharts(state,today,chartRange,chartDimension,chartType);}
+function renderStatistics() {renderCharts(state,today,chartSelection,chartType);}
 function renderCalendar() {
   const year=viewDate.getFullYear(),month=viewDate.getMonth();
   const monthKey=`${year}-${String(month+1).padStart(2,"0")}`;
@@ -158,8 +159,20 @@ $("#previous-month").addEventListener("click",()=>{viewDate=new Date(viewDate.ge
 $("#next-month").addEventListener("click",()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()+1,1,12);renderCalendar();});
 $("#back-current-month").addEventListener("click",()=>{viewDate=parseDate(today);renderCalendar();});
 $("#cancel-record-edit").addEventListener("click",()=>openDay(editingDate));
-$("#chart-range").addEventListener("click",event=>{const button=event.target.closest("[data-range]");if(!button)return;chartRange=Number(button.dataset.range);document.querySelectorAll("[data-range]").forEach(el=>el.setAttribute("aria-pressed",String(el===button)));renderStatistics();});
-$("#chart-dimension").addEventListener("click",event=>{const button=event.target.closest("[data-dimension]");if(!button||button.dataset.dimension===chartDimension)return;chartDimension=button.dataset.dimension;chartType=["daily","monthly"].includes(chartDimension)?"line":"bar";renderStatistics();});
+function navigateChart(next) {
+  const moveFocus=document.activeElement?.matches(".chart-hit, #chart-data button, #chart-breadcrumbs button");
+  chartSelection={...chartSelection,...next};
+  if(chartSelection.year===Number(today.slice(0,4)))chartSelection.month=Math.min(chartSelection.month,Number(today.slice(5,7)));
+  renderStatistics();
+  if(moveFocus)$("#chart-breadcrumbs [aria-current]").focus({preventScroll:true});
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)$("#chart-plot").animate([{opacity:.4,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});
+}
+$("#chart-year").addEventListener("change",event=>navigateChart({dimension:"monthly",year:Number(event.target.value),month:1,week:1}));
+$("#chart-month").addEventListener("change",event=>navigateChart({dimension:"weekly",month:Number(event.target.value),week:1}));
+$("#chart-dimension").addEventListener("click",event=>{const button=event.target.closest("[data-dimension]");if(button)navigateChart({dimension:button.dataset.dimension});});
+$("#chart-breadcrumbs").addEventListener("click",event=>{const button=event.target.closest("[data-chart-level]");if(button)navigateChart({dimension:button.dataset.chartLevel});});
+$("#chart-back").addEventListener("click",()=>navigateChart({dimension:{monthly:"yearly",weekly:"monthly",daily:"weekly"}[chartSelection.dimension]}));
+$("#statistics-section").addEventListener("chart-drilldown",event=>navigateChart(event.detail));
 $("#chart-type").addEventListener("click",event=>{const button=event.target.closest("[data-chart-type]");if(!button)return;chartType=button.dataset.chartType;renderStatistics();});
 if("ResizeObserver" in window){let chartWidth=0;new ResizeObserver(entries=>{const width=Math.round(entries[0].contentRect.width);if(width!==chartWidth){chartWidth=width;renderStatistics();}}).observe($("#chart-plot"));}
 $("#day-form").addEventListener("submit",event=>{

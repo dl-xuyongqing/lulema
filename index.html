@@ -57,21 +57,27 @@
       <section class="rhythm-card" aria-labelledby="rhythm-title"><div class="section-top"><h2 id="rhythm-title">节奏蓄能站</h2><span class="tiny-icon"><svg><use href="#i-leaf"/></svg></span></div><p class="card-description">让走过的时间，慢慢盛满这一片绿意。</p><div class="time-ring" id="time-ring"><div class="energy-vessel"><div class="energy-fill" id="energy-fill"></div><svg class="energy-leaf" aria-hidden="true"><use href="#i-leaf"/></svg><span id="energy-percent">—</span><small>时间进度</small></div></div><div class="elapsed-time"><span id="elapsed-value">—</span><small id="elapsed-unit">等待一条记录</small></div><p class="rhythm-caption" id="recovery-caption">记录一次“撸了”后，这里会开始计时。</p><div class="energy-status"><strong id="energy-stage">等待启程</strong><span id="energy-next">记录后自动开始</span></div><div class="milestone-track" aria-label="时间节点"><span data-milestone="0">0h</span><span data-milestone="24">24h</span><span data-milestone="48">48h</span><span data-milestone="72">72h</span><span data-milestone="120">120h</span></div><button class="text-button recovery-edit" data-action="recovery">调整起始时间 <svg><use href="#i-arrow"/></svg></button><details class="recovery-details"><summary>展开时间趋势</summary><svg id="recovery-chart" viewBox="0 0 280 80" role="img" aria-label="0 至 120 小时的计时进度"></svg><div class="energy-chart-labels"><span>0 小时</span><span>120 小时</span></div><p>绿意和百分比仅表示 120 小时内的时间进度。新的“撸了”记录会重新开始计时；蓄能是视觉表达，不代表身体恢复或健康评估。</p></details></section></div>
       <section class="analytics-section" id="statistics-section" aria-labelledby="statistics-title">
         <div class="analytics-heading">
-          <div><div class="eyebrow">YOUR RHYTHM, IN NUMBERS</div><h2 id="statistics-title">把日常，连成自己的节奏</h2><p id="chart-summary" class="card-description" aria-live="polite"></p></div>
-          <div class="range-control" id="chart-range" role="group" aria-label="统计时间范围"><button data-range="7" aria-pressed="false">7 天</button><button data-range="30" aria-pressed="true">30 天</button><button data-range="90" aria-pressed="false">90 天</button></div>
-          <span class="chart-month-range" id="chart-month-range" hidden>最近 6 个月</span>
+          <div><div class="eyebrow">YOUR RHYTHM, IN NUMBERS</div><h2 id="statistics-title">次数统计</h2><p id="chart-summary" class="card-description" aria-live="polite"></p></div>
+          <div class="chart-selectors"><label>年份<select id="chart-year" aria-label="选择统计年份"></select></label><label id="chart-month-field">月份<select id="chart-month" aria-label="选择统计月份"></select></label></div>
+        </div>
+        <div class="period-counts" aria-label="当前周期次数">
+          <div class="period-count"><p>今天</p><strong id="count-daily">0</strong><span> 次</span></div>
+          <div class="period-count"><p>本月</p><strong id="count-monthly">0</strong><span> 次</span></div>
+          <div class="period-count"><p>今年</p><strong id="count-yearly">0</strong><span> 次</span></div>
+          <div class="period-count"><p>累计</p><strong id="count-total">0</strong><span> 次</span></div>
         </div>
         <figure class="chart-card unified-chart">
           <div class="chart-toolbar">
-            <div class="dimension-control" id="chart-dimension" role="group" aria-label="统计维度"><button data-dimension="daily" aria-pressed="true">按日期</button><button data-dimension="weekday" aria-pressed="false">按星期</button><button data-dimension="period" aria-pressed="false">按时段</button><button data-dimension="monthly" aria-pressed="false">按月份</button></div>
-            <div class="chart-type-control" id="chart-type" role="group" aria-label="图表类型"><button data-chart-type="line" aria-pressed="true">折线图</button><button data-chart-type="bar" aria-pressed="false">柱状图</button></div>
+            <div class="dimension-control" id="chart-dimension" role="group" aria-label="统计层级"><button data-dimension="yearly" aria-pressed="false">按年</button><button data-dimension="monthly" aria-pressed="true">按月</button><button data-dimension="weekly" aria-pressed="false">按周</button><button data-dimension="daily" aria-pressed="false">按天</button></div>
+            <div class="chart-type-control" id="chart-type" role="group" aria-label="图表类型"><button data-chart-type="bar" aria-pressed="true">柱状图</button><button data-chart-type="line" aria-pressed="false">折线图</button></div>
           </div>
-          <div class="section-top chart-heading"><h3 id="chart-title">每日次数</h3><span class="chart-unit" id="chart-unit">近 30 天 · 次</span></div>
-          <div class="chart-plot" id="chart-plot"><svg id="statistics-chart" class="statistics-chart" role="img" aria-labelledby="statistics-chart-title" aria-describedby="statistics-chart-description"></svg></div>
-          <div class="chart-reading"><div class="chart-legend" id="chart-legend"><span><i class="chart-zero"></i>没撸 · 0 次</span><span><i class="chart-missing"></i>未纳入统计</span></div><p id="chart-point-detail" class="chart-point-detail" aria-live="polite">悬停或轻点图表，查看次数。</p></div>
+          <div class="chart-navigation"><nav id="chart-breadcrumbs" aria-label="统计下钻路径"></nav><button class="text-button" id="chart-back">返回上一级</button></div>
+          <div class="section-top chart-heading"><h3 id="chart-title">每月次数</h3><span class="chart-unit" id="chart-unit">次</span></div>
+          <div class="chart-plot" id="chart-plot"><svg id="statistics-chart" class="statistics-chart" role="group" aria-labelledby="statistics-chart-title" aria-describedby="statistics-chart-description"></svg></div>
+          <div class="chart-reading"><div class="chart-legend" id="chart-legend"><span><i class="chart-zero"></i>0 次</span><span><i class="chart-missing"></i>未纳入统计</span></div><p id="chart-point-detail" class="chart-point-detail" aria-live="polite"></p></div>
           <figcaption id="chart-caption"></figcaption>
         </figure>
-        <details class="chart-data-details"><summary id="chart-data-label">查看每日次数明细</summary><div class="chart-table-scroll"><table><thead><tr><th scope="col" id="chart-data-dimension">日期</th><th scope="col">撸了次数</th></tr></thead><tbody id="chart-data"></tbody></table></div></details>
+        <details class="chart-data-details"><summary id="chart-data-label">查看每月次数明细</summary><div class="chart-table-scroll"><table><thead><tr><th scope="col" id="chart-data-dimension">月份</th><th scope="col">撸了次数</th><th scope="col">统计状态</th></tr></thead><tbody id="chart-data"></tbody></table></div></details>
         <p class="analytics-note">从第一次“撸了”记录到现在统计，包含今天。同一天有记录就算撸了，没有记录就算没撸；首次记录之前的日期不纳入统计。次数逐条累计，连续天数和占比按日历日期计算。</p>
       </section>
       <footer class="page-footer"><span>每一天，给自己一点善意。</span><span>撸了么 <i>·</i> 记录自己的节奏</span></footer>

@@ -29,8 +29,9 @@ try {
   assert.equal(await desktop.eval("document.documentElement.scrollWidth <= innerWidth"),true);
   assert.equal(await desktop.eval("document.querySelectorAll('#statistics-section .chart-card').length"),1);
   assert.equal(await desktop.eval("document.querySelectorAll('.checkin-button').length === 1 && !document.querySelector('[data-status=clear]') && !document.querySelector('#day-form input[name=status]')"),true);
-  assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"line");
-  assert.equal(await desktop.eval("document.querySelector('#statistics-chart .chart-line').getAttribute('d')"),"");
+  assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"bar");
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),12);
+  assert.equal(await desktop.eval("Array.from(document.querySelectorAll('.period-count strong')).every(el=>el.textContent==='0')"),true);
   // 即使旧配置仍存在，也不再预填作者的地址；重新打开设置仍为空。
   await desktop.eval("window.LULEMA_CONFIG={apiUrl:'https://example.workers.dev'};document.querySelector('[data-action=settings]').click()");
   assert.equal(await desktop.eval("document.querySelector('#api-url').value"),"");
@@ -99,44 +100,59 @@ try {
   const futureBackup=await desktop.eval(`(async()=>{const m=await import('./src/model.js'),s=m.validateState(JSON.parse(localStorage.getItem('lulema:state:v1'))),id=Object.keys(s.records).find(id=>s.records[id].status==='reset');s.records[id]={...s.records[id],date:m.dateKey(),occurredAt:new Date(Date.now()+60000).toISOString()};return s;})()`);
   await importFile(desktop,futureBackup);await wait(desktop,"document.querySelector('#toast').textContent.includes('导入失败') && document.querySelector('#toast').textContent.includes('晚于现在')");
   assert.equal(await desktop.eval("document.querySelector('#reset-count').textContent"),total);
-  await desktop.eval("document.querySelectorAll('[data-range]')[0].click()");assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),7);
-  await desktop.eval("document.querySelectorAll('[data-range]')[2].click()");assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),90);
-  assert.equal(await desktop.eval("Array.from(document.querySelectorAll('#chart-data tr')).some(row=>row.cells[1].textContent==='未纳入统计')"),true);
-  await desktop.eval("document.querySelectorAll('[data-range]')[1].click()");
-  // 首次记录后的空白日期按零次连接，不再产生断点。
-  assert.equal(await desktop.eval(`(()=>{const rows=Array.from(document.querySelectorAll('#chart-data tr')),path=document.querySelector('.chart-line').getAttribute('d');return (path.match(/M/g)||[]).length===1&&(path.match(/L/g)||[]).length===29&&rows.some(row=>row.cells[1].textContent==='0 次')&&rows.every(row=>row.cells[1].textContent!=='未纳入统计');})()`),true);
-  const rangeTotal=await desktop.eval(`(async()=>{const m=await import('./src/model.js'),state=m.validateState(JSON.parse(localStorage.getItem('lulema:state:v1')));return m.chartStatistics(state,m.dateKey(),30).total;})()`);
-  for(const [dimension,rows] of [["weekday",7],["period",4],["monthly",6]]) {
-    await desktop.eval(`document.querySelector('[data-dimension=${dimension}]').click()`);
-    assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),rows);
-    assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),dimension==="monthly"?"line":"bar");
-    if(dimension!=="monthly")assert.equal(await desktop.eval("Array.from(document.querySelectorAll('#chart-data tr')).reduce((sum,row)=>sum+parseInt(row.cells[1].textContent),0)"),rangeTotal);
-    else {
-      assert.equal(await desktop.eval("document.querySelector('#chart-range').hidden && !document.querySelector('#chart-month-range').hidden"),true);
-      assert.equal(await desktop.eval(`(async()=>{const m=await import('./src/model.js'),state=m.validateState(JSON.parse(localStorage.getItem('lulema:state:v1'))),stats=m.chartStatistics(state,m.dateKey(),30),total=stats.months.reduce((sum,month)=>sum+month.count,0),days=stats.months.reduce((sum,month)=>sum+month.days,0);return document.querySelector('#chart-summary').textContent==='最近 6 个月 · 撸了 '+total+' 次 · 纳入统计 '+days+' 天';})()`),true);
-    }
-    await desktop.eval("document.querySelector('#chart-type [data-chart-type=line]').click()");
-    assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"line");
-    await desktop.eval("document.querySelector('#chart-type [data-chart-type=bar]').click()");
-    assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"bar");
-    await desktop.eval("document.querySelector('[data-chart-index=\"0\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
-    assert.equal(await desktop.eval("document.querySelector('#chart-point-detail').textContent === document.querySelector('#chart-data tr').cells[0].textContent+' · '+document.querySelector('#chart-data tr').cells[1].textContent"),true);
-  }
-  await desktop.eval("document.querySelector('[data-dimension=daily]').click()");
-  assert.equal(await desktop.eval("!document.querySelector('#chart-range').hidden && document.querySelector('[data-range=\"30\"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#chart-data').children.length === 30"),true);
+  // 年份 → 十二个月 → 月内四周 → 每天；每一级合计必须与父级一致。
+  await desktop.eval("document.querySelector('[data-dimension=yearly]').click()");
+  const yearTotal=await desktop.eval("document.querySelector('#chart-data tr:last-child').cells[1].textContent");
+  await desktop.eval("document.querySelector('#chart-data tr:last-child button').click()");
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),12);
+  assert.equal(await desktop.eval(`document.querySelector('#chart-summary').textContent.includes('共 '+${JSON.stringify(yearTotal)})`),true);
+  const currentMonth=await desktop.eval("new Date().getMonth()+1");
+  const monthTotal=await desktop.eval(`document.querySelectorAll('#chart-data tr')[${currentMonth-1}].cells[1].textContent`);
+  await desktop.eval(`document.querySelector('[data-chart-index="${currentMonth-1}"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),4);
+  assert.equal(await desktop.eval(`document.querySelector('#chart-summary').textContent.includes('共 '+${JSON.stringify(monthTotal)})`),true);
+  assert.equal(await desktop.eval("document.querySelector('#chart-month').value"),String(currentMonth));
+  assert.equal(await desktop.eval("document.querySelector('#chart-data tr:last-child').cells[0].textContent.includes('22–')"),true);
+  const firstWeekTotal=await desktop.eval("document.querySelector('#chart-data tr').cells[1].textContent");
+  await desktop.eval("document.querySelector('[data-chart-index=\"0\"]').focus();document.querySelector('[data-chart-index=\"0\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),7);
+  assert.equal(await desktop.eval(`document.querySelector('#chart-summary').textContent.includes('共 '+${JSON.stringify(firstWeekTotal)})`),true);
+  assert.equal(await desktop.eval("document.querySelector('#chart-breadcrumbs [aria-current]').textContent"),"第 1 周");
+  assert.equal(await desktop.eval("document.activeElement===document.querySelector('#chart-breadcrumbs [aria-current]')"),true);
+  await desktop.eval("document.querySelector('#chart-back').click()");
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),4);
+  await desktop.eval("document.querySelector('#chart-breadcrumbs [data-chart-level=monthly]').click()");
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),12);
+  if(currentMonth<12){await desktop.eval("document.querySelector('[data-chart-index=\"11\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),12);assert.equal(await desktop.eval("document.querySelector('#chart-data tr:last-child').cells[1].textContent"),"—");}
+  const selectedYear=await desktop.eval("document.querySelector('#chart-year').value");
+  await desktop.eval(`document.querySelector('#chart-year').value=${JSON.stringify(selectedYear)};document.querySelector('#chart-year').dispatchEvent(new Event('change',{bubbles:true}))`);
+  assert.equal(await desktop.eval("document.querySelector('#chart-data').children.length"),12);
+  // 选月份直接看四个周段，切换图形后仍能继续下钻。
+  await desktop.eval(`document.querySelector('#chart-month').value='${currentMonth}';document.querySelector('#chart-month').dispatchEvent(new Event('change',{bubbles:true}))`);
+  await desktop.screenshot("desktop-statistics-weeks.png");
+  await desktop.eval("document.querySelector('#chart-type [data-chart-type=line]').click()");
+  assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"line");
+  await desktop.eval("document.querySelector('#chart-type [data-chart-type=bar]').click();document.querySelector('#chart-data tr button').click()");
+  assert.equal(await desktop.eval("document.querySelector('#statistics-chart').dataset.chartType"),"bar");
+  await desktop.eval("document.querySelector('[data-chart-index=\"0\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
+  assert.equal(await desktop.eval("document.querySelector('#chart-point-detail').textContent.includes(document.querySelector('#chart-data tr').cells[0].textContent+' · '+document.querySelector('#chart-data tr').cells[1].textContent)"),true);
+  assert.equal(await desktop.eval(`document.querySelector('#count-total').textContent===${JSON.stringify(total)}`),true);
   await desktop.eval("document.querySelector('[data-action=recovery]').click();document.querySelector('#recovery-start').value=(()=>{const d=new Date(Date.now()-60*3600000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');})();document.querySelector('#recovery-form').requestSubmit()");
   assert.equal(await desktop.eval("document.querySelector('#energy-stage').textContent"),"两日积累");
   await wait(desktop,"document.querySelector('#sync-label').textContent === '云端已连接'");await pause(900);
   await mobile.eval("document.querySelector('[data-action=settings]').click();document.querySelector('#sync-now').click()");await wait(mobile,`document.querySelector('#reset-count').textContent === '${total}' && document.querySelector('#cloud-detail').textContent.startsWith('已同步')`);await mobile.eval("document.querySelector('#settings-dialog').close()");
   assert.equal(await mobile.eval("document.documentElement.scrollWidth <= innerWidth"),true);
-  for(const dimension of ["weekday","period","monthly","daily"]){await mobile.eval(`document.querySelector('[data-dimension=${dimension}]').click()`);assert.equal(await mobile.eval("document.documentElement.scrollWidth <= innerWidth"),true);}
+  for(const dimension of ["yearly","monthly","weekly","daily"]){await mobile.eval(`document.querySelector('[data-dimension=${dimension}]').click()`);assert.equal(await mobile.eval("document.documentElement.scrollWidth <= innerWidth"),true);}
   await mobile.eval("document.querySelector('[data-chart-index=\"0\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
   assert.equal(await mobile.eval("document.querySelector('#chart-point-detail').textContent.includes(' · ')"),true);
+  await mobile.eval("document.querySelector('[data-dimension=monthly]').click();document.querySelector('#statistics-section').scrollIntoView()");await mobile.screenshot("mobile-statistics-months.png");
+  await mobile.eval(`document.querySelector('[data-chart-index="${currentMonth-1}"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);assert.equal(await mobile.eval("document.querySelector('#chart-data').children.length"),4);await mobile.screenshot("mobile-statistics-weeks.png");
+  await mobile.eval("document.querySelector('[data-chart-index=\"0\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");assert.equal(await mobile.eval("document.querySelector('#chart-data').children.length"),7);
   await desktop.screenshot("desktop.png");await mobile.screenshot("mobile.png");
   await mobile.eval("document.querySelector('[data-action=edit-today]').click()");await mobile.screenshot("mobile-records.png");
   await mobile.eval("document.querySelector('#day-dialog').close();document.querySelector('[data-action=settings]').click();document.querySelector('#disconnect-cloud').click()");
   assert.equal(await mobile.eval("document.querySelector('#api-url').value === '' && localStorage.getItem('lulema:cloud:v1') === null"),true);
   await mobile.eval("document.querySelector('#settings-dialog').close();document.querySelector('[data-action=settings]').click()");
   assert.equal(await mobile.eval("document.querySelector('#api-url').value"),"");
-  assert.deepEqual(errors,[]);console.log("Browser checks passed: event-only entry and edits, future-time rejection, automatic clear days and streaks, first-event timeline, chart zero filling/dimensions/ranges, legacy compatibility, backups, desktop/mobile, D1 sync, deletion and offline reconnection. Screenshots: artifacts/desktop.png, artifacts/mobile.png");
+  assert.deepEqual(errors,[]);console.log("Browser checks passed: event-only entry and edits, future-time rejection, automatic clear days and streaks, year/month/four-week/day drilldown and totals, keyboard drilldown, selectors and breadcrumbs, legacy compatibility, backups, desktop/mobile, D1 sync, deletion and offline reconnection. Screenshots: artifacts/desktop.png, artifacts/mobile.png");
 } finally {if(ws?.readyState===1){try{ws.send(JSON.stringify({id:999999,method:"Browser.close"}));}catch{}ws.close();}chrome.kill();await new Promise(resolve=>api.close(resolve));db.close();}
