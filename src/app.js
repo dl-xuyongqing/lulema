@@ -26,7 +26,11 @@ function render() {
   $("#total-days").textContent=summary.totalDays;
   $("#total-days-note").textContent=summary.firstDate?`从 ${summary.firstDate} 起`:"首次记录后开始";
   $("#reset-count").textContent=summary.resetCount;
-  $("#longest-streak").textContent=summary.longest;
+  const trendValue=value=>value===null?"—":`${value>0?"+":""}${value}`;
+  $("#year-over-year").textContent=trendValue(summary.yearOverYear);$("#year-over-year-unit").textContent=summary.yearOverYear===null?"":" %";
+  $("#year-over-year-note").textContent=summary.firstDate?`本月 ${summary.comparisonCurrentCount} 次 / 去年同月同期 ${summary.yearAgoResetCount} 次`:"首次记录后开始统计";
+  $("#month-over-month").textContent=trendValue(summary.monthOverMonth);$("#month-over-month-unit").textContent=summary.monthOverMonth===null?"":" %";
+  $("#month-over-month-note").textContent=summary.firstDate?`本月 ${summary.comparisonCurrentCount} 次 / 上月同期 ${summary.previousMonthResetCount} 次`:"首次记录后开始统计";
   $("#month-ratio").textContent=summary.ratio===null?"—":summary.ratio;
   $("#ratio-unit").textContent=summary.ratio===null?"":" %";
   $("#ratio-note").textContent=summary.monthTotal?`本月纳入 ${summary.monthTotal} 天`:"首次记录后开始统计";

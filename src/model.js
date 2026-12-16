@@ -113,14 +113,33 @@ export function currentStreakDays(state,now=Date.now(),today=dateKey(new Date(no
   return latest===null?0:Math.floor((now-latest)/86400000);
 }
 
+function comparisonRange(month,day) {
+  const first=parseDate(`${month}-01`),last=new Date(first.getFullYear(),first.getMonth()+1,0,12);
+  return {start:`${month}-01`,end:`${month}-${String(Math.min(day,last.getDate())).padStart(2,"0")}`};
+}
+function resetCountIn(records,start,end) {
+  return records.filter(record=>record.date>=start&&record.date<=end).reduce((sum,record)=>sum+record.resets,0);
+}
+function percentChange(current,previous) {
+  if(current===previous)return 0;
+  return previous===0?null:Math.round((current-previous)/previous*100);
+}
 export function statistics(state,today=dateKey(),month=today.slice(0,7),now=Date.now()) {
   const records=Object.values(dailyRecords(state,today,now)).sort((a,b)=>a.date.localeCompare(b.date));
-  const first=records[0],last=records.at(-1),total=records.reduce((sum,r)=>sum+r.resets,0);
+  const first=records[0],total=records.reduce((sum,r)=>sum+r.resets,0);
   const current=currentStreakDays(state,now,today);
-  let longest=last?daysBetween(last.date,today):0;
-  for(let i=1;i<records.length;i++)longest=Math.max(longest,daysBetween(records[i-1].date,records[i].date)-1);
   const monthly=records.filter(r=>r.date.startsWith(month)),monthTotal=monthCoverage(first?.date,today,month),clear=monthTotal-monthly.length;
-  return {firstDate:first?.date||null,firstOccurredAt:first?.firstOccurredAt||null,total,totalDays:first?daysBetween(first.date,today)+1:0,eventDays:records.length,resetCount:total,longest,current,monthClear:clear,monthReset:monthly.length,monthResetCount:monthly.reduce((sum,r)=>sum+r.resets,0),monthTotal,ratio:monthTotal?Math.round(clear/monthTotal*100):null};
+  const currentMonth=today.slice(0,7),firstOfMonth=parseDate(`${currentMonth}-01`),day=Number(today.slice(-2));
+  const previousMonthDate=new Date(firstOfMonth);previousMonthDate.setMonth(previousMonthDate.getMonth()-1);
+  const yearAgoDate=new Date(firstOfMonth);yearAgoDate.setFullYear(yearAgoDate.getFullYear()-1);
+  const previousMonth=dateKey(previousMonthDate).slice(0,7),yearAgoMonth=dateKey(yearAgoDate).slice(0,7);
+  const previousRange=comparisonRange(previousMonth,day),yearAgoRange=comparisonRange(yearAgoMonth,day);
+  const comparisonCurrentCount=resetCountIn(records,`${currentMonth}-01`,today);
+  const previousMonthResetCount=resetCountIn(records,previousRange.start,previousRange.end);
+  const yearAgoResetCount=resetCountIn(records,yearAgoRange.start,yearAgoRange.end);
+  const monthOverMonth=first?percentChange(comparisonCurrentCount,previousMonthResetCount):null;
+  const yearOverYear=first?percentChange(comparisonCurrentCount,yearAgoResetCount):null;
+  return {firstDate:first?.date||null,firstOccurredAt:first?.firstOccurredAt||null,total,totalDays:first?daysBetween(first.date,today)+1:0,eventDays:records.length,resetCount:total,current,monthClear:clear,monthReset:monthly.length,monthResetCount:monthly.reduce((sum,r)=>sum+r.resets,0),monthTotal,ratio:monthTotal?Math.round(clear/monthTotal*100):null,comparisonCurrentCount,previousMonthResetCount,yearAgoResetCount,monthOverMonth,yearOverYear};
 }
 // 月内固定四个周段：1–7、8–14、15–21、22 日至月底，不跨月累计。
 export function chartStatistics(state,today=dateKey(),selection={}) {

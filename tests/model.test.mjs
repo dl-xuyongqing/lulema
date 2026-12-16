@@ -11,7 +11,7 @@ test("从首次撸了到今天统计，空白日期自动计作没撸",()=>{
   let s=emptyState();for(const d of ["2026-11-10","2026-11-13","2026-11-13","2026-11-15"])s=reset(s,d);
   const stats=statistics(s,"2026-11-18","2026-11",Date.parse("2026-11-18T08:00:00Z"));
   assert.equal(stats.firstDate,"2026-11-10");assert.equal(stats.totalDays,9);assert.equal(stats.eventDays,3);assert.equal(stats.total,4);
-  assert.equal(stats.current,3);assert.equal(stats.longest,3);assert.equal(stats.ratio,67);
+  assert.equal(stats.current,3);assert.equal(stats.ratio,67);
   assert.equal(statistics(s,"2026-11-12","2026-11",Date.parse("2026-11-12T08:00:00Z")).current,2);assert.equal(statistics(s,"2026-11-12").totalDays,3);
   s=deleteRecord(s,recordsForDay(s,"2026-11-15")[0].id);assert.equal(statistics(s,"2026-11-18","2026-11",Date.parse("2026-11-18T08:00:00Z")).current,5);
 });
@@ -24,6 +24,13 @@ test("当前连续没撸按最近一次记录后的完整 24 小时计算",()=>{
   s=setRecord(s,"2026-11-03","reset","2026-11-03T09:00:00Z",2);
   assert.equal(statistics(s,"2026-11-04","2026-11",Date.parse("2026-11-04T08:59:59Z")).current,0);
   assert.equal(statistics(s,"2026-11-04","2026-11",Date.parse("2026-11-04T09:00:00Z")).current,1);
+});
+test("同比和环比按相同日期区间比较撸了次数",()=>{
+  let s=emptyState();for(const date of ["2025-11-03","2025-12-02","2025-12-20","2026-10-01","2026-10-02","2026-11-01","2026-11-02","2026-11-03","2026-11-20","2026-12-01","2026-12-02"])s=reset(s,date);
+  const stats=statistics(s,"2026-12-16","2026-12",Date.parse("2026-12-16T08:00:00Z"));
+  assert.equal(stats.comparisonCurrentCount,2);assert.equal(stats.previousMonthResetCount,3);assert.equal(stats.yearAgoResetCount,1);
+  assert.equal(stats.monthOverMonth,-33);assert.equal(stats.yearOverYear,100);
+  assert.equal(statistics(emptyState(),"2026-12-16").monthOverMonth,null);assert.equal(statistics(emptyState(),"2026-12-16").yearOverYear,null);
 });
 test("月度分母按统计起点和今天截取，删除后重算",()=>{
   let s=reset(emptyState(),"2026-10-31");s=reset(s,"2026-11-02");
