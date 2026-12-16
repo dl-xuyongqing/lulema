@@ -81,8 +81,8 @@ export function recordsForDay(state,date) {
   const now=Date.now();
   return Object.values(state.records).filter(r=>r.date===date&&r.status==="reset"&&r.date<=dateKey(new Date(now))&&Date.parse(r.occurredAt)<=now).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)||b.id.localeCompare(a.id));
 }
-export function dailyRecords(state,today=dateKey()) {
-  const days={},now=Date.now();
+export function dailyRecords(state,today=dateKey(),now=Date.now()) {
+  const days={};
   for(const r of Object.values(state.records)) {
     if(r.status!=="reset"||r.date>today||Date.parse(r.occurredAt)>now)continue;
     const day=days[r.date]||={date:r.date,status:"reset",count:0,resets:0,firstOccurredAt:r.occurredAt};
@@ -102,11 +102,22 @@ function monthCoverage(firstDate,today,month) {
   const start=firstDate>`${month}-01`?firstDate:`${month}-01`,end=today<dateKey(date)?today:dateKey(date);
   return start<=end?daysBetween(start,end)+1:0;
 }
-export function statistics(state,today=dateKey(),month=today.slice(0,7)) {
-  const records=Object.values(dailyRecords(state,today)).sort((a,b)=>a.date.localeCompare(b.date));
+export function currentStreakDays(state,now=Date.now(),today=dateKey(new Date(now))) {
+  let latest=null;
+  for(const record of Object.values(state.records)) {
+    if(record.status!=="reset"||record.date>today)continue;
+    const occurredAt=Date.parse(record.occurredAt);
+    if(!Number.isFinite(occurredAt)||occurredAt>now)continue;
+    if(latest===null||occurredAt>latest)latest=occurredAt;
+  }
+  return latest===null?0:Math.floor((now-latest)/86400000);
+}
+
+export function statistics(state,today=dateKey(),month=today.slice(0,7),now=Date.now()) {
+  const records=Object.values(dailyRecords(state,today,now)).sort((a,b)=>a.date.localeCompare(b.date));
   const first=records[0],last=records.at(-1),total=records.reduce((sum,r)=>sum+r.resets,0);
-  const current=last?daysBetween(last.date,today):0;
-  let longest=current;
+  const current=currentStreakDays(state,now,today);
+  let longest=last?daysBetween(last.date,today):0;
   for(let i=1;i<records.length;i++)longest=Math.max(longest,daysBetween(records[i-1].date,records[i].date)-1);
   const monthly=records.filter(r=>r.date.startsWith(month)),monthTotal=monthCoverage(first?.date,today,month),clear=monthTotal-monthly.length;
   return {firstDate:first?.date||null,firstOccurredAt:first?.firstOccurredAt||null,total,totalDays:first?daysBetween(first.date,today)+1:0,eventDays:records.length,resetCount:total,longest,current,monthClear:clear,monthReset:monthly.length,monthResetCount:monthly.reduce((sum,r)=>sum+r.resets,0),monthTotal,ratio:monthTotal?Math.round(clear/monthTotal*100):null};

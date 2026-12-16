@@ -1,4 +1,4 @@
-import {dateKey,parseDate,emptyState,setRecord,editRecord,deleteRecord,recordsForDay,dailyRecords,setRecovery,statistics,calendarDays,recoveryProgress,importBackup,createSyncKey,mergeStates,validateState} from "./model.js";
+import {dateKey,parseDate,emptyState,setRecord,editRecord,deleteRecord,recordsForDay,dailyRecords,setRecovery,statistics,calendarDays,recoveryProgress,currentStreakDays,importBackup,createSyncKey,mergeStates,validateState} from "./model.js";
 import {renderCharts} from "./charts.js";
 import {loadState,saveState,loadCloud,saveCloud,STATE_KEY} from "./storage.js";
 import {validateConnection,synchronize} from "./cloud.js";
@@ -32,8 +32,8 @@ function render() {
   $("#ratio-note").textContent=summary.monthTotal?`本月纳入 ${summary.monthTotal} 天`:"首次记录后开始统计";
   $("#tracking-period").textContent=summary.firstOccurredAt?`统计从 ${formatShort.format(new Date(summary.firstOccurredAt))} 到现在，今天按当前记录计算。`:"记录第一次“撸了”后开始统计，之前的日期不计入。";
   const entries=recordsForDay(state,today),status=entries.length?"reset":summary.firstDate?"clear":"";
-  $("#streak-description").textContent=summary.current?"一点一滴，都是属于你的进步。":"从今天开始，找到自己的节奏。";
-  $("#streak-note").textContent=summary.firstDate?"没有记录的日期，自动计作没撸":"首次记录后开始计算";
+  $("#streak-description").textContent=summary.current?"一点一滴，都是属于你的进步。":summary.firstDate?"每满 24 小时，连续天数会更新。":"从今天开始，找到自己的节奏。";
+  $("#streak-note").textContent=summary.firstDate?"每满 24 小时计作 1 天":"首次记录后开始计算";
   $("#today-badge").textContent=entries.length?`今天 ${entries.length} 次`:summary.firstDate?"今天没撸":"尚未开始";
   $("#today-badge").className=`badge ${status||""}`;
   $("#today-message").textContent=entries.length?`今天已记录 ${entries.length} 次“撸了”，可以继续添加。`:summary.firstDate?"今天截至现在没有记录，自动算作没撸。":"点击记录一次，开始统计自己的节奏。";
@@ -42,6 +42,11 @@ function render() {
   renderCalendar();renderRecovery();renderStatistics();renderCloud();
 }
 function renderStatistics() {renderCharts(state,today,chartSelection,chartType);}
+function refreshCurrentStreak() {
+  const current=currentStreakDays(state,Date.now(),today);
+  $("#current-streak").textContent=current;
+  if(current)$("#streak-description").textContent="一点一滴，都是属于你的进步。";
+}
 function renderCalendar() {
   const year=viewDate.getFullYear(),month=viewDate.getMonth();
   const monthKey=`${year}-${String(month+1).padStart(2,"0")}`;
@@ -214,7 +219,7 @@ $("#import-file").addEventListener("change",async event=>{
 window.addEventListener("online",()=>{lastError="";scheduleSync(100);renderCloud();});
 window.addEventListener("offline",()=>renderCloud());
 window.addEventListener("storage",event=>{if(event.key===STATE_KEY&&event.newValue){try{state=mergeStates(state,validateState(JSON.parse(event.newValue)));render();scheduleSync();}catch{toast("另一标签页的记录无法读取，请检查数据。",true);}}});
-function tick(){const next=dateKey();if(next!==today){const wasCurrent=viewDate.getFullYear()===parseDate(today).getFullYear()&&viewDate.getMonth()===parseDate(today).getMonth();today=next;if(wasCurrent)viewDate=parseDate(today);render();}else renderRecovery();if($("#day-dialog").open)updateDayTimeLimit();}
+function tick(){const next=dateKey();if(next!==today){const wasCurrent=viewDate.getFullYear()===parseDate(today).getFullYear()&&viewDate.getMonth()===parseDate(today).getMonth();today=next;if(wasCurrent)viewDate=parseDate(today);render();}else{renderRecovery();refreshCurrentStreak();}if($("#day-dialog").open)updateDayTimeLimit();}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();scheduleSync(100);}});
 setInterval(tick,30000);setInterval(()=>{if(connection&&navigator.onLine)scheduleSync(100);},60000);
 render();if(storageBlocked)toast("无法读取本机记录，原始数据已保留。请检查浏览器存储权限。",true);else scheduleSync(100);

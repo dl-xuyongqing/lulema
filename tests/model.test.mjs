@@ -9,11 +9,21 @@ test("日期跨年、闰年和无效日期",()=>{
 });
 test("从首次撸了到今天统计，空白日期自动计作没撸",()=>{
   let s=emptyState();for(const d of ["2026-11-10","2026-11-13","2026-11-13","2026-11-15"])s=reset(s,d);
-  const stats=statistics(s,"2026-11-18");
+  const stats=statistics(s,"2026-11-18","2026-11",Date.parse("2026-11-18T08:00:00Z"));
   assert.equal(stats.firstDate,"2026-11-10");assert.equal(stats.totalDays,9);assert.equal(stats.eventDays,3);assert.equal(stats.total,4);
   assert.equal(stats.current,3);assert.equal(stats.longest,3);assert.equal(stats.ratio,67);
-  assert.equal(statistics(s,"2026-11-12").current,2);assert.equal(statistics(s,"2026-11-12").totalDays,3);
-  s=deleteRecord(s,recordsForDay(s,"2026-11-15")[0].id);assert.equal(statistics(s,"2026-11-18").current,5);
+  assert.equal(statistics(s,"2026-11-12","2026-11",Date.parse("2026-11-12T08:00:00Z")).current,2);assert.equal(statistics(s,"2026-11-12").totalDays,3);
+  s=deleteRecord(s,recordsForDay(s,"2026-11-15")[0].id);assert.equal(statistics(s,"2026-11-18","2026-11",Date.parse("2026-11-18T08:00:00Z")).current,5);
+});
+test("当前连续没撸按最近一次记录后的完整 24 小时计算",()=>{
+  let s=setRecord(emptyState(),"2026-11-01","reset","2026-11-01T08:00:00Z",1);
+  assert.equal(statistics(s,"2026-11-02","2026-11",Date.parse("2026-11-02T07:59:59Z")).current,0);
+  assert.equal(statistics(s,"2026-11-02","2026-11",Date.parse("2026-11-02T08:00:00Z")).current,1);
+  assert.equal(statistics(s,"2026-11-03","2026-11",Date.parse("2026-11-03T07:59:59Z")).current,1);
+  assert.equal(statistics(s,"2026-11-03","2026-11",Date.parse("2026-11-03T08:00:00Z")).current,2);
+  s=setRecord(s,"2026-11-03","reset","2026-11-03T09:00:00Z",2);
+  assert.equal(statistics(s,"2026-11-04","2026-11",Date.parse("2026-11-04T08:59:59Z")).current,0);
+  assert.equal(statistics(s,"2026-11-04","2026-11",Date.parse("2026-11-04T09:00:00Z")).current,1);
 });
 test("月度分母按统计起点和今天截取，删除后重算",()=>{
   let s=reset(emptyState(),"2026-10-31");s=reset(s,"2026-11-02");
@@ -46,7 +56,7 @@ test("同一天可反复添加，按天计算状态、按条计算次数，单�
   let s=emptyState();
   for(let i=0;i<12;i++)s=setRecord(s,"2026-11-01","reset",`2026-11-01T${String(i).padStart(2,"0")}:00:00Z`);
   assert.equal(recordsForDay(s,"2026-11-01").length,12);
-  const stats=statistics(s,"2026-11-01");assert.equal(stats.total,12);assert.equal(stats.totalDays,1);assert.equal(stats.resetCount,12);assert.equal(stats.current,0);assert.equal(stats.ratio,0);
+  const stats=statistics(s,"2026-11-01","2026-11",Date.parse("2026-11-01T12:00:00Z"));assert.equal(stats.total,12);assert.equal(stats.totalDays,1);assert.equal(stats.resetCount,12);assert.equal(stats.current,0);assert.equal(stats.ratio,0);
   const id=recordsForDay(s,"2026-11-01").find(r=>r.status==="reset").id;
   s=editRecord(s,id,"2026-11-01","reset","2026-11-01T13:00:00Z");assert.equal(statistics(s,"2026-11-01").resetCount,12);assert.equal(s.records[id].occurredAt,"2026-11-01T13:00:00Z");
   s=deleteRecord(s,id);assert.equal(statistics(s,"2026-11-01").total,11);assert.equal(recordsForDay(s,"2026-11-01").length,11);
@@ -82,7 +92,7 @@ test("无首次记录时不统计，删除首次记录会移动起点，删除�
   s=deleteRecord(s,recordsForDay(s,"2026-11-10")[0].id);assert.equal(statistics(s,"2026-11-18").totalDays,0);assert.equal(statistics(s,"2026-11-18").current,0);
 });
 test("跨年和闰年空白日期按日历天数统计，空白月份也纳入",()=>{
-  const s=reset(emptyState(),"2023-12-31"),stats=statistics(s,"2024-03-01","2024-02");
+  const s=reset(emptyState(),"2023-12-31"),stats=statistics(s,"2024-03-01","2024-02",Date.parse("2024-03-01T08:00:00Z"));
   assert.equal(stats.totalDays,62);assert.equal(stats.current,61);assert.equal(stats.monthTotal,29);assert.equal(stats.ratio,100);
   const c=chartStatistics(s,"2024-03-01");assert.equal(c.points[1].trackedDays,29);assert.equal(c.points[1].count,0);
 });
